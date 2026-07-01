@@ -1,0 +1,79 @@
+<html xmlns="http://www.w3.org/1999/xhtml" >
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=gb2312" />
+<title>meta_profile</title>
+<link href="meta.css" rel="stylesheet" type="text/css" />
+<style>
+	.selected{ text-decoration:underline; color:#FF0000;}
+</style>
+</head>
+<body onselectstart="return false" >
+	<dl id="con">	
+	<dt><a href="#" id="KeyId0BG" hidefocus="true" onclick='showHideModel("KeyId0","KeyId0BG")'>方证资讯</a></dt>
+        <dd id="KeyId0"><ul>
+<li><a href="HTTP://WWW.TREEID/200" hidefocus="true"><font color=#000000>开盘必读(精简版)</font></a></li>
+<li><a href="HTTP://WWW.TREEID/300" hidefocus="true"><font color=#000000>资金流向</font></a></li>
+<li><a href="HTTP://WWW.TREEID/500" hidefocus="true"><font color=#000000>股指期货日报</font></a></li>
+<li><a href="HTTP://WWW.TREEID/600" hidefocus="true"><font color=#000000>机构情报内参</font></a></li>
+        </ul></dd>
+<dt><a href="#" id="KeyId1BG" hidefocus="true" onclick='showHideModel("KeyId1","KeyId1BG")'>方证研究</a></dt>
+        <dd id="KeyId1"><ul>
+<li><a href="HTTP://WWW.TREEID/900" hidefocus="true"><font color=#000000>宏观报告</font></a></li>
+<li><a href="HTTP://WWW.TREEID/1000" hidefocus="true"><font color=#000000>策略研究</font></a></li>
+<li><a href="HTTP://WWW.TREEID/1100" hidefocus="true"><font color=#000000>固定收益研究</font></a></li>
+<li><a href="HTTP://WWW.TREEID/1200" hidefocus="true"><font color=#000000>行业研究</font></a></li>
+<li><a href="HTTP://WWW.TREEID/1300" hidefocus="true"><font color=#000000>公司研究</font></a></li>
+<li><a href="HTTP://WWW.TREEID/1400" hidefocus="true"><font color=#000000>金融工程研究</font></a></li>
+<li><a href="HTTP://WWW.TREEID/1500" hidefocus="true"><font color=#000000>A股前沿观察</font></a></li>
+<li><a href="HTTP://WWW.TREEID/1600" hidefocus="true"><font color=#000000>融资融券</font></a></li>
+        </ul></dd>
+<dt><a href="#" id="KeyId2BG" hidefocus="true" onclick='showHideModel("KeyId2","KeyId2BG")'>泉友精股</a></dt>
+        <dd id="KeyId2"><ul>
+<li><a href="HTTP://WWW.TREEID/1800" hidefocus="true"><font color=#000000>月度股票池</font></a></li>
+        </ul></dd>
+<dt><a href="#" id="KeyId3BG" hidefocus="true" onclick='showHideModel("KeyId3","KeyId3BG")'>短信资讯</a></dt>
+        <dd id="KeyId3"><ul>
+<li><a href="HTTP://WWW.TREEID/2100" hidefocus="true"><font color=#000000>短信资讯</font></a></li>
+        </ul></dd>
+
+	</dl>
+</body>
+</html>
+
+
+<script type="text/javascript">
+	function showHideModel(id,id1)
+	{
+    	var a=document.getElementById(id);
+		var b=document.getElementById(id1);
+		var img1="url(meta_close.bmp)";
+		var img2="url(meta_open.bmp)";
+		if(b.style.backgroundImage==""||b.style.backgroundImage==img1)
+			b.style.backgroundImage=img2;
+		else
+			b.style.backgroundImage=img1;
+    	if(a.style.display=="none")
+        	a.style.display="block";
+   		else
+        	a.style.display="none";
+	}	
+
+	var tds = document.getElementById("con").getElementsByTagName("li");
+	window.onload = function(){
+				for( var i=0; i<tds.length; i++ ){
+					tds[i].onclick = function(){
+						tdonclick(this);
+					}
+				}
+			}
+	function tdonclick(obj){
+				for( var o=0; o<tds.length; o++ ){
+					if( tds[o] == obj ){
+							tds[o].children(0).className = 'selected';
+					}
+					else{
+						tds[o].children(0).className = '';
+					}
+				}
+			}
+</script>
