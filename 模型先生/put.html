@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>超直观期权模拟器｜拖动股价涨跌看盈亏</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft Yahei",sans-serif;}
+        body{background:#f4f7fa;padding:20px;}
+        .wrap{max-width:1100px;margin:0 auto;background:#fff;border-radius:12px;padding:24px;box-shadow:0 2px 12px #00000015;}
+        h1{text-align:center;font-size:22px;color:#222;margin-bottom:20px;}
+
+        /* 策略标签 */
+        .tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
+        .tab{flex:1;text-align:center;padding:12px 0;border-radius:8px;border:1px solid #eee;cursor:pointer;font-weight:bold;transition:.2s;min-width:110px;}
+        .tab.active{background:#2d8cf0;color:#fff;border-color:#2d8cf0;}
+
+        /* 参数区 */
+        .param-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:15px;margin-bottom:20px;}
+        .item{display:flex;flex-direction:column;gap:6px;}
+        label{font-size:14px;color:#666;}
+        input{padding:10px;border:1px solid #ddd;border-radius:6px;font-size:16px;}
+
+        /* 核心：股价滑动条 */
+        .slide-box{background:#f8f9fa;padding:20px;border-radius:10px;margin-bottom:20px;}
+        .slide-title{font-weight:bold;margin-bottom:10px;font-size:16px;}
+        input[type="range"]{width:100%;height:8px;margin:10px 0;}
+        .price-show{display:flex;justify-content:space-between;margin-top:8px;color:#666;font-size:14px;}
+        .now-state{text-align:center;font-size:18px;font-weight:bold;margin:12px 0;}
+
+        /* 结果面板 */
+        .res{background:#f8f9fa;border-radius:10px;padding:18px;margin-bottom:20px;}
+        .res p{margin:6px 0;font-size:15px;}
+        .green{color:#00b42a;font-weight:bold;}
+        .red{color:#f53f3f;font-weight:bold;}
+        .orange{color:#ff7d00;font-weight:bold;}
+
+        #chart{width:100%;height:360px;border:1px solid #eee;border-radius:8px;}
+        .explain{margin-top:20px;padding:15px;background:#eef6ff;border-radius:8px;line-height:1.7;color:#333;}
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+    <h1>四大期权动态涨跌模拟器（拖动股价直观感受）</h1>
+
+    <div class="tabs">
+        <div class="tab active" data-type="buyCall">买Call【赌大涨】</div>
+        <div class="tab" data-type="sellCall">卖Call【赌不涨】</div>
+        <div class="tab" data-type="buyPut">买Put【赌大跌】</div>
+        <div class="tab" data-type="sellPut">卖Put【赌不跌】</div>
+    </div>
+
+    <!-- 固定参数 -->
+    <div class="param-row">
+        <div class="item">
+            <label>行权价</label>
+            <input type="number" id="strike" value="100">
+        </div>
+        <div class="item">
+            <label>权利金（成本/收入）</label>
+            <input type="number" id="fee" value="3">
+        </div>
+        <div class="item">
+            <label>初始现价</label>
+            <input type="number" id="initPrice" value="100">
+        </div>
+    </div>
+
+    <!-- 核心：股价拖动滑块 -->
+    <div class="slide-box">
+        <div class="slide-title">手动拖动股价：模拟 大跌→横盘→大涨</div>
+        <input type="range" id="priceSlider" min="50" max="150" value="100" step="1">
+        <div class="price-show">
+            <span>50（大跌）</span>
+            <span>当前股价：<b id="curPrice">100</b> 元</span>
+            <span>150（大涨）</span>
+        </div>
+        <div id="stateText" class="now-state orange">行情震荡，无盈亏变化</div>
+    </div>
+
+    <!-- 盈亏结果 -->
+    <div class="res">
+        <p>当前策略：<span id="strName">买Call（看涨期权）</span></p>
+        <p>盈亏平衡点：<span id="breakPoint" class="orange">103.00 元</span></p>
+        <p>实时盈亏：<span id="profitText" class="red">-3.00 元（最大亏损）</span></p>
+        <p>盈亏特征：<span id="feature">仅大涨赚钱，横盘/小涨/下跌全部亏权利金</span></p>
+    </div>
+
+    <div id="chart"></div>
+
+    <div class="explain" id="explainText">
+        <b>买Call核心：</b>只赚【单边暴涨】，容错极低！<br/>
+        股价100、101、102、103 全部亏钱；只有涨破103才开始赚钱。<br/>
+        <b>为什么不做卖Call？</b>卖Call是赚震荡，买Call是赌暴力拉升，完全两种行情。
+    </div>
+</div>
+
+<script>
+    const chartDom = document.getElementById('chart');
+    const myChart = echarts.init(chartDom);
+    let currentType = "buyCall";
+
+    // 绑定事件
+    document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+        document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+        t.classList.add('active');
+        currentType = t.dataset.type;
+        render();
+    });
+    document.getElementById('priceSlider').oninput = render;
+    document.getElementById('strike').oninput = render;
+    document.getElementById('fee').oninput = render;
+
+    // 计算盈亏
+    function getProfit(now,strike,fee,type){
+        let p = 0,bp=0,feat="";
+        switch(type){
+            case "buyCall":
+                p = Math.max(now-strike,0) - fee;
+                bp = strike + fee;
+                feat = "【只赚大涨】横盘、小涨、下跌全亏钱；突破平衡点无限盈利";
+                break;
+            case "sellCall":
+                p = -Math.max(now-strike,0) + fee;
+                bp = strike + fee;
+                feat = "【赚不涨】下跌、横盘、小涨全都赚钱；大涨无限亏损（胜率极高）";
+                break;
+            case "buyPut":
+                p = Math.max(strike-now,0) - fee;
+                bp = strike - fee;
+                feat = "【只赚大跌】只有暴跌赚钱，横盘小跌全亏时间价值";
+                break;
+            case "sellPut":
+                p = -Math.max(strike-now,0) + fee;
+                bp = strike - fee;
+                feat = "【赚不跌】上涨、横盘、小跌全都赚钱；大跌才会亏（新手最稳）";
+                break;
+        }
+        return {p,bp,feat};
+    }
+
+    // 获取行情状态
+    function getState(now,bp,strike){
+        if(now > bp) return {text:"✅ 股价大幅突破，盈利区间",color:"green"};
+        if(now < bp && now>strike) return {text:"⚠️ 小幅波动，未到盈利线，亏损中",color:"orange"};
+        if(now === strike) return {text:"⚖️ 股价等于行权价",color:"orange"};
+        return {text:"❌ 处于亏损区间",color:"red"};
+    }
+
+    // 主渲染
+    function render(){
+        let strike = parseFloat(document.getElementById('strike').value);
+        let fee = parseFloat(document.getElementById('fee').value);
+        let now = parseFloat(document.getElementById('priceSlider').value);
+
+        document.getElementById('curPrice').innerText = now;
+
+        let res = getProfit(now,strike,fee,currentType);
+        let state = getState(now,res.bp,strike);
+
+        // 更新文字
+        document.getElementById('stateText').innerText = state.text;
+        document.getElementById('stateText').className = "now-state "+state.color;
+
+        document.getElementById('breakPoint').innerText = res.bp.toFixed(2)+" 元";
+        document.getElementById('feature').innerText = res.feat;
+
+        // 盈亏文字
+        let pDom = document.getElementById('profitText');
+        pDom.innerText = res.p.toFixed(2)+" 元";
+        pDom.className = res.p>0 ? "green" : "red";
+
+        // 策略名称+解释
+        let info = {
+            buyCall:{name:"买Call（看涨做多）",exp:`<b>买Call VS 卖Call（你的疑问解答）</b><br/>
+        买Call：<b>必须大涨才赚钱</b>，震荡必亏<br/>
+        卖Call：<b>只要不涨就赚钱</b>（震荡、小跌、微涨全赚）<br/>
+        所以：看震荡绝对不买Put，优先卖Call！`},
+
+            sellCall:{name:"卖Call（收取权利金）",exp:`<b>为什么卖Call（看震荡）不买Put？</b><br/>
+        买Put需要【暴跌】才能赚，容错极低<br/>
+        卖Call只要【不暴涨】就稳赚，胜率极高<br/>
+        高位震荡：卖Call完胜买Put！`},
+
+            buyPut:{name:"买Put（看跌做空）",exp:`<b>买Put VS 卖Put</b><br/>
+        买Put：赌暴跌，只有大跌赚钱<br/>
+        卖Put：赌不跌，震荡、小涨、小跌全赚`},
+
+            sellPut:{name:"卖Put（低位接货收租）",exp:`<b>为什么卖Put（偏多）不买Call？（核心答案）</b><br/>
+        买Call：必须暴力大涨才赚钱，震荡必亏时间价值<br/>
+        卖Put：只要不跌就赚钱，容错率极高，还能低位接筹码<br/>
+        低位震荡：卖Put完胜买Call！`}
+        };
+        document.getElementById('strName').innerText = info[currentType].name;
+        document.getElementById('explainText').innerHTML = info[currentType].exp;
+
+        // 图表数据
+        let x = [],y=[];
+        for(let i=50;i<=150;i++){
+            x.push(i);
+            let r = getProfit(i,strike,fee,currentType);
+            y.push(parseFloat(r.p.toFixed(2)));
+        }
+
+        let opt = {
+            tooltip:{trigger:"axis",formatter:"股价{b}元<br/>盈亏：{c}元"},
+            grid:{left:30,right:30,bottom:60},
+            xAxis:{type:"category",data:x},
+            yAxis:{type:"value",name:"盈亏"},
+            series:[{
+                name:"盈亏曲线",
+                type:"line",
+                data:y,
+                smooth:true,
+                markLine:{
+                    data:[
+                        {yAxis:0,lineStyle:{color:"#999"},label:{formatter:"盈亏0线"}},
+                        {xAxis:res.bp.toFixed(0),lineStyle:{color:"#2d8cf0"},label:{formatter:"盈亏平衡点"}}
+                    ]
+                },
+                areaStyle:{color:{type:"linear",x:0,y:0,x2:0,y2:1,colorStops:[
+                            {offset:0,color:"rgba(0,180,42,0.2)"},
+                            {offset:1,color:"rgba(245,63,63,0.2)"}
+                        ]}}
+            }]
+        };
+        myChart.setOption(opt);
+    }
+
+    window.onresize = ()=>myChart.resize();
+    render();
+</script>
+</body>
+</html>
